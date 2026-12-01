@@ -1,5 +1,7 @@
 import sqlite3
 import subprocess
+import ipaddress
+import platform
 from flask import Flask, request
 
 app = Flask(__name__)
@@ -16,12 +18,45 @@ def obtener_usuario():
     return str(cursor.fetchall())
 
 # Vulnerabilidad 2: Command Injection (CWE-78)
+
 @app.route("/ping")
 def hacer_ping():
-    ip = request.args.get("ip")
-    # Uso inseguro de shell=True con entrada del usuario
-    resultado = subprocess.check_output(f"ping -c 1 {ip}", shell=True)
-    return resultado
+    ip = request.args.get("ip", "").strip()
+
+    # Validar la dirección IP
+    try:
+        ip_validada = ipaddress.ip_address(ip)
+    except ValueError:
+        return "Dirección IP inválida", 400
+
+    # Adaptar el comando al sistema operativo
+    parametro = "-n" if platform.system() == "Windows" else "-c"
+
+    # Ejecutar sin utilizar una shell
+    comando = [
+        "ping",
+        parametro,
+        "1",
+        str(ip_validada)
+    ]
+
+    try:
+        resultado = subprocess.run(
+            comando,
+            shell=False,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=True
+        )
+        return resultado.stdout
+
+    except subprocess.TimeoutExpired:
+        return "El comando excedió el tiempo permitido", 504
+
+    except subprocess.CalledProcessError:
+        return "No fue posible completar el ping", 502
+
 
 if __name__ == "__main__":
     app.run(debug=True)
