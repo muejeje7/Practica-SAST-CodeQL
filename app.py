@@ -74,5 +74,7 @@ def hacer_ping():
         return "No fue posible completar el ping", 502
 
 
+
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=False)
+
